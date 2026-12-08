@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Fizikon Misafirhane",
+    "slug": "fizikon-misafirhane",
+    "version": "0.1.0",
+    "ios": {
+      "bundleIdentifier": "com.fizikon.misafirhane",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.fizikon.misafirhane"
+    }
+  }
+}
