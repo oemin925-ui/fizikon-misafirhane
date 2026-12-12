@@ -71,6 +71,8 @@ const elements = {
   apartmentFilter: document.getElementById("apartmentFilter"),
   monthFilter: document.getElementById("monthFilter"),
   yearFilter: document.getElementById("yearFilter"),
+  previousMonthButton: document.getElementById("previousMonthButton"),
+  nextMonthButton: document.getElementById("nextMonthButton"),
   calendar: document.getElementById("calendar"),
   calendarTitle: document.getElementById("calendarTitle"),
   importStatus: document.getElementById("importStatus"),
@@ -519,24 +521,31 @@ function startOfGrid(year, monthIndex) {
 }
 
 function monthLabelFromIso(isoDate) {
-  const date = new Date(isoDate);
-  return `${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`;
+  const [year, month] = isoDate.split("-");
+  return `${MONTH_NAMES[Number(month) - 1]} ${year}`;
 }
 
 function getMonthBounds(monthLabel) {
   const { monthIndex, year } = parseMonthLabel(monthLabel);
   const start = new Date(year, monthIndex, 1);
-  const end = new Date(year, monthIndex + 1, 0);
+  const end = new Date(year, monthIndex + 1, 1);
   return {
     startIso: toIso(start),
     endIso: toIso(end),
-    monthIndex,
-    year,
   };
 }
 
-function overlapsRange(startA, endA, startB, endB) {
-  return startA <= endB && endA >= startB;
+function getAdjacentMonthLabel(offset) {
+  const { monthIndex, year } = parseMonthLabel(state.selectedMonth);
+  return monthLabelFromIso(toIso(new Date(year, monthIndex + offset, 1)));
+}
+
+function moveCalendarMonth(offset) {
+  const monthLabel = getAdjacentMonthLabel(offset);
+  if (state.monthOptions.includes(monthLabel)) {
+    syncSelections(state.selectedApartment, monthLabel);
+    resetForm();
+  }
 }
 
 function parseCell(cellText) {
@@ -744,8 +753,8 @@ function buildReservationSummary(reservation) {
   return `${reservation.guestName} / ${formatDisplayDate(reservation.checkIn)} - ${formatDisplayDate(reservation.checkOut)}${ownerLabel}`;
 }
 
-function getPanelReservationsForDate(apartment, isoDate) {
-  return createdReservations
+function getPanelReservationsForDate(apartment, isoDate, reservations = createdReservations) {
+  return reservations
     .filter((reservation) => reservation.apartment === apartment && reservationTouchesDate(reservation, isoDate))
     .sort((left, right) => left.checkIn.localeCompare(right.checkIn));
 }
@@ -793,9 +802,8 @@ function updateActionButtons() {
   elements.deleteReservationButton.disabled = false;
 }
 
-function createdNotesForDate(apartment, isoDate) {
-  return createdReservations
-    .filter((reservation) => reservation.apartment === apartment && reservationTouchesDate(reservation, isoDate))
+function createdNotesForDate(reservations, isoDate) {
+  return reservations
     .map((reservation) => {
       if (!canEditReservation(reservation)) {
         return "Rezervasyon";
@@ -805,11 +813,11 @@ function createdNotesForDate(apartment, isoDate) {
     });
 }
 
-function getCalendarNotes(apartment, isoDate) {
+function getCalendarNotes(apartment, isoDate, reservations) {
   const importedNotes = state.currentUser && hasMigratedImportedReservations()
     ? []
     : state.busyByApartment[apartment]?.[isoDate] || [];
-  const panelNotes = createdNotesForDate(apartment, isoDate);
+  const panelNotes = createdNotesForDate(reservations, isoDate);
   return [...new Set([...panelNotes, ...importedNotes])];
 }
 
@@ -821,6 +829,15 @@ function renderCalendar() {
   }
 
   elements.calendarTitle.textContent = `${state.selectedMonth} / ${state.selectedApartment}`;
+  elements.previousMonthButton.disabled = !state.monthOptions.includes(getAdjacentMonthLabel(-1));
+  elements.nextMonthButton.disabled = !state.monthOptions.includes(getAdjacentMonthLabel(1));
+  const { startIso, endIso } = getMonthBounds(state.selectedMonth);
+  // Checkout is inclusive in the existing calendar.
+  const monthReservations = createdReservations.filter((reservation) =>
+    reservation.apartment === state.selectedApartment &&
+    reservation.checkIn < endIso &&
+    reservation.checkOut >= startIso
+  );
 
   const weekdayMarkup = monthData.weekdays.map((weekday) => `<div class="weekday">${weekday}</div>`).join("");
   const dayMarkup = monthData.cells
@@ -829,8 +846,8 @@ function renderCalendar() {
         return '<div class="day outside"><strong>&nbsp;</strong><span></span></div>';
       }
 
-      const notes = getCalendarNotes(state.selectedApartment, cell.isoDate);
-      const panelReservations = getPanelReservationsForDate(state.selectedApartment, cell.isoDate);
+      const panelReservations = getPanelReservationsForDate(state.selectedApartment, cell.isoDate, monthReservations);
+      const notes = getCalendarNotes(state.selectedApartment, cell.isoDate, panelReservations);
       const visibleNotes = notes.length > 0 ? notes.slice(0, 4) : [];
       const noteMarkup = visibleNotes.length > 0
         ? visibleNotes.map((note) => `<span>${note}</span>`).join("")
@@ -1496,6 +1513,9 @@ function bindEvents() {
     syncSelections(state.selectedApartment, `${MONTH_NAMES[monthIndex]} ${event.target.value}`);
     resetForm();
   });
+
+  elements.previousMonthButton.addEventListener("click", () => moveCalendarMonth(-1));
+  elements.nextMonthButton.addEventListener("click", () => moveCalendarMonth(1));
 
   document.getElementById("reservationForm").addEventListener("submit", (event) => {
     event.preventDefault();
