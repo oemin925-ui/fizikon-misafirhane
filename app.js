@@ -1,5 +1,3 @@
-const FIXED_TODAY = toIso(new Date());
-const DEFAULT_CHECKOUT = toIso(addDays(new Date(), 3));
 const DEFAULT_TIME = "14:30";
 const DEFAULT_CHECKOUT_TIME = "11:00";
 const DEFAULT_ADMIN_USERNAME = "admin";
@@ -26,7 +24,14 @@ const MONTH_NAMES = [
   "Kasim",
   "Aralik",
 ];
-const WEEKDAYS = ["Pazartesi", "Sali", "Carsamba", "Persembe", "Cuma", "Cumartesi", "Pazar"];
+const MONTH_LABELS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const WEEKDAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+const PROPERTY_TIME_ZONE = "Europe/Istanbul";
+const RESERVATION_STATUSES = {
+  upcoming: "Yaklaşıyor",
+  active: "Devam ediyor",
+  ended: "Randevu bitti",
+};
 const MONTH_INDEXES = {
   ocak: 0,
   subat: 1,
@@ -50,15 +55,14 @@ const notifications = [];
 const logs = [];
 
 const state = {
-  imported: null,
-  monthsByApartment: {},
   busyByApartment: {},
   apartments: [],
   monthOptions: [],
-  selectedApartment: "2 Nolu Daire",
-  selectedMonth: `${MONTH_NAMES[new Date().getMonth()]} ${new Date().getFullYear()}`,
+  calendarApartment: "",
+  selectedMonth: monthLabelFromIso(propertyDate()),
   selectedReservationId: null,
   currentUser: null,
+  dashboardView: "home",
   editingUserOriginalUsername: null,
   mailSettings: { ...DEFAULT_MAIL_SETTINGS },
 };
@@ -122,6 +126,15 @@ const elements = {
   saveMailButton: document.getElementById("saveMailButton"),
   testMailButton: document.getElementById("testMailButton"),
   mailStatus: document.getElementById("mailStatus"),
+  mailPanel: document.getElementById("mailPanel"),
+  dashboardMenuButton: document.getElementById("dashboardMenuButton"),
+  dashboardDate: document.getElementById("dashboardDate"),
+  dashboardAccountName: document.getElementById("dashboardAccountName"),
+  dashboardOccupancyPercent: document.getElementById("dashboardOccupancyPercent"),
+  dashboardOccupancyRing: document.getElementById("dashboardOccupancyRing"),
+  dashboardRecentRows: document.getElementById("dashboardRecentRows"),
+  apartmentGuestFilter: document.getElementById("apartmentGuestFilter"),
+  apartmentGuestRows: document.getElementById("apartmentGuestRows"),
 };
 
 function normalizeUsers(rawUsers, ensureAdmin = false) {
@@ -301,6 +314,11 @@ function updateSessionUi() {
   elements.sessionPanel.classList.toggle("hidden", !loggedIn);
   elements.exportButton.disabled = !loggedIn;
   elements.adminPanel.classList.toggle("hidden", !adminSession);
+  elements.mailPanel.classList.toggle("hidden", !adminSession);
+  document.querySelectorAll("[data-dashboard-admin]").forEach((item) => {
+    item.hidden = !adminSession;
+  });
+  elements.dashboardAccountName.textContent = loggedIn ? state.currentUser.username : "";
   elements.sessionUserLabel.textContent = loggedIn ? state.currentUser.username : "";
   elements.sessionRoleLabel.textContent = loggedIn
     ? `${state.currentUser.role} kullanicisi ile giris yapildi.`
@@ -318,6 +336,8 @@ function updateSessionUi() {
     resetPasswordChangeForm();
     clearPasswordChangeStatus();
   }
+
+  setDashboardView(loggedIn ? state.dashboardView : "home");
 }
 
 function populateMailSettings() {
@@ -503,6 +523,10 @@ function toIso(date) {
   return `${year}-${month}-${day}`;
 }
 
+function propertyDate() {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: PROPERTY_TIME_ZONE }).format(new Date());
+}
+
 function formatDisplayDate(isoDate) {
   const [year, month, day] = isoDate.split("-");
   return `${day}.${month}.${year}`;
@@ -543,28 +567,14 @@ function getAdjacentMonthLabel(offset) {
 function moveCalendarMonth(offset) {
   const monthLabel = getAdjacentMonthLabel(offset);
   if (state.monthOptions.includes(monthLabel)) {
-    syncSelections(state.selectedApartment, monthLabel);
-    resetForm();
+    syncSelections(state.calendarApartment, monthLabel);
   }
 }
 
-function parseCell(cellText) {
+function parseCellNote(cellText) {
   const cleaned = normalizeText(cellText);
-
-  if (!cleaned) {
-    return { dayLabel: "", note: "", empty: true };
-  }
-
   const match = cleaned.match(/^(\d{1,2})(?:\s+(.*))?$/);
-  if (!match) {
-    return { dayLabel: "", note: cleaned, empty: false };
-  }
-
-  return {
-    dayLabel: match[1],
-    note: normalizeText(match[2] || ""),
-    empty: false,
-  };
+  return match ? normalizeText(match[2] || "") : cleaned;
 }
 
 function addBusyNote(apartment, isoDate, note) {
@@ -594,7 +604,7 @@ function buildImportedState(rawData) {
 
   state.apartments = apartments.map((item) => item.name);
   const importedMonthLabels = Array.from(new Set(apartments.flatMap((apartment) => apartment.months.map((month) => month.monthLabel))));
-  const currentYear = new Date().getFullYear();
+  const currentYear = Number(propertyDate().slice(0, 4));
   const years = new Set(importedMonthLabels.map((label) => parseMonthLabel(label).year));
   const firstYear = Math.min(currentYear, 2026);
   const lastYear = Math.max(currentYear, 2027) + 20;
@@ -602,63 +612,23 @@ function buildImportedState(rawData) {
   state.monthOptions = Array.from(years)
     .sort((left, right) => left - right)
     .flatMap((year) => MONTH_NAMES.map((monthName) => `${monthName} ${year}`));
-  state.monthsByApartment = {};
   state.busyByApartment = {};
 
   apartments.forEach((apartment) => {
-    state.monthsByApartment[apartment.name] = {};
     state.busyByApartment[apartment.name] = {};
 
     apartment.months.forEach((month) => {
       const { monthIndex, year } = parseMonthLabel(month.monthLabel);
       const gridStart = startOfGrid(year, monthIndex);
-      const cells = [];
-
       month.rows.slice(1).forEach((row, rowIndex) => {
         row.forEach((cellText, columnIndex) => {
-          const parsed = parseCell(cellText);
           const gridIndex = rowIndex * 7 + columnIndex;
           const date = addDays(gridStart, gridIndex);
           const isoDate = toIso(date);
 
-          addBusyNote(apartment.name, isoDate, parsed.note);
-
-          cells.push({
-            isoDate,
-            dayLabel: parsed.dayLabel || String(date.getDate()),
-            note: parsed.note,
-            empty: parsed.empty,
-            currentMonth: date.getMonth() === monthIndex,
-          });
+          addBusyNote(apartment.name, isoDate, parseCellNote(cellText));
         });
       });
-
-      state.monthsByApartment[apartment.name][month.monthLabel] = {
-        monthLabel: month.monthLabel,
-        weekdays: WEEKDAYS,
-        cells,
-      };
-    });
-
-    state.monthOptions.forEach((monthLabel) => {
-      if (state.monthsByApartment[apartment.name][monthLabel]) return;
-      const { monthIndex, year } = parseMonthLabel(monthLabel);
-      const gridStart = startOfGrid(year, monthIndex);
-      const cells = Array.from({ length: 42 }, (_, index) => {
-        const date = addDays(gridStart, index);
-        return {
-          isoDate: toIso(date),
-          dayLabel: String(date.getDate()),
-          note: "",
-          empty: true,
-          currentMonth: date.getMonth() === monthIndex,
-        };
-      });
-      state.monthsByApartment[apartment.name][monthLabel] = {
-        monthLabel,
-        weekdays: WEEKDAYS,
-        cells,
-      };
     });
   });
 }
@@ -687,7 +657,7 @@ function updateGuestNameSuggestions() {
 
   elements.guestNameSuggestions.innerHTML = Array.from(names)
     .sort((left, right) => left.localeCompare(right, "tr"))
-    .map((name) => `<option value="${name}"></option>`)
+    .map((name) => `<option value="${escapeHtml(name)}"></option>`)
     .join("");
 }
 
@@ -712,20 +682,23 @@ function populateSelectors() {
   elements.apartmentFilter.innerHTML = "";
   elements.monthFilter.innerHTML = "";
   elements.yearFilter.innerHTML = "";
+  elements.apartmentGuestFilter.innerHTML = "";
+  elements.apartmentFilter.add(new Option("Tüm daireler", ""));
+  elements.apartmentGuestFilter.add(new Option("Tüm daireler", ""));
 
   state.apartments.forEach((apartment) => {
     elements.apartmentInput.add(new Option(apartment, apartment));
     elements.apartmentFilter.add(new Option(apartment, apartment));
+    elements.apartmentGuestFilter.add(new Option(apartment, apartment));
   });
 
   Array.from(new Set(state.monthOptions.map((label) => parseMonthLabel(label).year)))
     .sort((left, right) => left - right)
     .forEach((year) => elements.yearFilter.add(new Option(String(year), String(year))));
-  MONTH_NAMES.forEach((monthName) => elements.monthFilter.add(new Option(monthName, monthName)));
+  MONTH_NAMES.forEach((monthName, index) => elements.monthFilter.add(new Option(MONTH_LABELS[index], monthName)));
 
   const selected = parseMonthLabel(state.selectedMonth);
-  elements.apartmentInput.value = state.selectedApartment;
-  elements.apartmentFilter.value = state.selectedApartment;
+  elements.apartmentFilter.value = state.calendarApartment;
   elements.yearFilter.value = String(selected.year);
   elements.monthFilter.value = MONTH_NAMES[selected.monthIndex];
 }
@@ -753,38 +726,15 @@ function buildReservationSummary(reservation) {
   return `${reservation.guestName} / ${formatDisplayDate(reservation.checkIn)} - ${formatDisplayDate(reservation.checkOut)}${ownerLabel}`;
 }
 
-function getPanelReservationsForDate(apartment, isoDate, reservations = createdReservations) {
-  return reservations
-    .filter((reservation) => reservation.apartment === apartment && reservationTouchesDate(reservation, isoDate))
-    .sort((left, right) => left.checkIn.localeCompare(right.checkIn));
-}
-
-function getReservationForDateSelection(apartment, isoDate) {
-  const reservations = getPanelReservationsForDate(apartment, isoDate).filter((reservation) => canEditReservation(reservation));
-  if (reservations.length === 0) {
-    return null;
-  }
-
-  if (reservations.length === 1) {
-    return reservations[0];
-  }
-
-  const currentIndex = reservations.findIndex((reservation) => reservation.id === state.selectedReservationId);
-  if (currentIndex >= 0) {
-    return reservations[(currentIndex + 1) % reservations.length];
-  }
-
-  return reservations.find((reservation) => reservation.checkIn === isoDate) || reservations[0];
-}
-
 function updateActionButtons() {
   const selectedReservation = getSelectedReservation();
 
   if (!selectedReservation) {
-    elements.selectionStatus.textContent = "Duzenle ve sil icin takvimde bir randevuya tiklayin.";
+    elements.selectionStatus.textContent = "Mevcut bir rezervasyonu düzenlemek için takvimden veya Daireler listesinden seçin.";
     elements.cancelEditButton.classList.add("hidden");
     elements.editReservationButton.disabled = true;
     elements.deleteReservationButton.disabled = true;
+    elements.submitReservationButton.classList.remove("hidden");
     return;
   }
 
@@ -798,83 +748,166 @@ function updateActionButtons() {
 
   elements.selectionStatus.textContent = `Secilen kayit: ${buildReservationSummary(selectedReservation)}`;
   elements.cancelEditButton.classList.remove("hidden");
+  elements.submitReservationButton.classList.add("hidden");
   elements.editReservationButton.disabled = false;
   elements.deleteReservationButton.disabled = false;
 }
 
-function createdNotesForDate(reservations, isoDate) {
-  return reservations
-    .map((reservation) => {
-      if (!canEditReservation(reservation)) {
-        return "Rezervasyon";
-      }
-
-      return reservation.checkIn === isoDate ? `${reservation.guestName} ${reservation.arrivalTime}` : reservation.guestName;
-    });
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character]);
 }
 
-function getCalendarNotes(apartment, isoDate, reservations) {
-  const importedNotes = state.currentUser && hasMigratedImportedReservations()
-    ? []
-    : state.busyByApartment[apartment]?.[isoDate] || [];
-  const panelNotes = createdNotesForDate(reservations, isoDate);
-  return [...new Set([...panelNotes, ...importedNotes])];
+function getReservationStatus(reservation, today) {
+  if (reservation.checkOut < today) return "ended";
+  if (reservation.checkIn > today) return "upcoming";
+  return "active";
+}
+
+function renderReservationStatus(reservation, today) {
+  const status = getReservationStatus(reservation, today);
+  return `<span class="reservation-status status-${status}">${RESERVATION_STATUSES[status]}</span>`;
+}
+
+function renderGuestList(today = propertyDate()) {
+  const apartment = elements.apartmentGuestFilter.value;
+  const reservations = createdReservations.filter((reservation) => !apartment || reservation.apartment === apartment)
+    .sort((left, right) => right.checkIn.localeCompare(left.checkIn) || right.id - left.id);
+  elements.apartmentGuestRows.innerHTML = reservations.map((reservation) => {
+    const guestName = escapeHtml(reservation.guestName);
+    const guest = canEditReservation(reservation)
+      ? `<button class="guest-link" type="button" data-reservation-id="${escapeHtml(reservation.id)}" aria-label="${guestName} rezervasyonunu düzenle">${guestName}</button>`
+      : guestName;
+    return `<tr>
+      <td>${guest}</td>
+      <td>${escapeHtml(reservation.apartment)}</td>
+      <td>${escapeHtml(formatDisplayDate(reservation.checkIn))}</td>
+      <td>${escapeHtml(formatDisplayDate(reservation.checkOut))}</td>
+      <td>${renderReservationStatus(reservation, today)}</td>
+    </tr>`;
+  }).join("") || '<tr><td colspan="5">Bu daire için rezervasyon bulunamadı.</td></tr>';
+}
+
+function renderDashboard() {
+  const now = new Date();
+  const today = propertyDate();
+  const total = state.apartments.length;
+  const activeApartments = new Set(createdReservations
+    .filter((reservation) => reservationTouchesDate(reservation, today))
+    .map((reservation) => reservation.apartment));
+  const showImportedNotes = !hasMigratedImportedReservations();
+  const occupied = state.apartments.filter((apartment) =>
+    activeApartments.has(apartment) || (showImportedNotes && state.busyByApartment[apartment]?.[today]?.length)
+  ).length;
+  const upcoming = createdReservations.filter((reservation) => reservation.checkIn > today).length;
+  const counts = { total, occupied, available: total - occupied, upcoming };
+  document.querySelectorAll("[data-dashboard-count]").forEach((element) => {
+    element.textContent = counts[element.dataset.dashboardCount];
+  });
+  const percent = total ? Math.round(occupied / total * 100) : 0;
+  elements.dashboardOccupancyPercent.textContent = `%${percent}`;
+  elements.dashboardOccupancyRing.style.setProperty("--occupancy", `${percent}%`);
+  elements.dashboardDate.textContent = new Intl.DateTimeFormat("tr-TR", {
+    timeZone: PROPERTY_TIME_ZONE, day: "numeric", month: "long", year: "numeric", weekday: "long",
+  }).format(now);
+
+  const recentReservations = [...createdReservations].sort((left, right) => right.id - left.id).slice(0, 3);
+  elements.dashboardRecentRows.innerHTML = recentReservations.map((reservation) => {
+    const guestName = escapeHtml(reservation.guestName);
+    const guest = canEditReservation(reservation)
+      ? `<button class="guest-link" type="button" data-reservation-id="${escapeHtml(reservation.id)}" aria-label="${guestName} rezervasyonunu düzenle">${guestName}</button>`
+      : `<strong>${guestName}</strong>`;
+    return `<div class="dashboard-recent-item">
+      <div>${guest}<small>${escapeHtml(reservation.apartment)}</small></div>
+      <small>${escapeHtml(formatDisplayDate(reservation.checkIn))} – ${escapeHtml(formatDisplayDate(reservation.checkOut))}</small>
+      ${renderReservationStatus(reservation, today)}
+    </div>`;
+  }).join("") || '<p class="status">Henüz rezervasyon bulunmuyor.</p>';
+  renderGuestList(today);
+}
+
+function setDashboardView(view) {
+  state.dashboardView = view === "users" && !isAdminSession() ? "home" : view;
+  document.querySelectorAll("[data-dashboard-view]").forEach((section) => {
+    section.hidden = !section.dataset.dashboardView.split(/\s+/).includes(state.dashboardView);
+  });
+  document.querySelectorAll("[data-dashboard-home-only]").forEach((section) => {
+    section.hidden = state.dashboardView !== "home";
+  });
+  document.querySelector(".dashboard-overview").classList.toggle("calendar-only", state.dashboardView === "calendar");
+  document.querySelectorAll(".dashboard-nav [data-dashboard-go]").forEach((item) => {
+    if (item.dataset.dashboardGo === state.dashboardView) {
+      item.setAttribute("aria-current", "page");
+    } else {
+      item.removeAttribute("aria-current");
+    }
+  });
 }
 
 function renderCalendar() {
-  const monthData = state.monthsByApartment[state.selectedApartment]?.[state.selectedMonth];
-  if (!monthData) {
-    elements.calendar.innerHTML = '<div class="note danger">Takvim verisi bulunamadi.</div>';
-    return;
-  }
+  const { year, monthIndex } = parseMonthLabel(state.selectedMonth);
+  const gridStart = startOfGrid(year, monthIndex);
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const leadingDays = (new Date(year, monthIndex, 1).getDay() + 6) % 7;
+  const gridLength = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
+  const today = propertyDate();
+  const calendarApartments = state.calendarApartment ? [state.calendarApartment] : state.apartments;
+  const showImportedNotes = !hasMigratedImportedReservations();
 
-  elements.calendarTitle.textContent = `${state.selectedMonth} / ${state.selectedApartment}`;
+  const displayedMonth = `${MONTH_LABELS[monthIndex]} ${year}`;
+  elements.calendarTitle.textContent = state.calendarApartment
+    ? `${displayedMonth} / ${state.calendarApartment}`
+    : displayedMonth;
   elements.previousMonthButton.disabled = !state.monthOptions.includes(getAdjacentMonthLabel(-1));
   elements.nextMonthButton.disabled = !state.monthOptions.includes(getAdjacentMonthLabel(1));
   const { startIso, endIso } = getMonthBounds(state.selectedMonth);
   // Checkout is inclusive in the existing calendar.
   const monthReservations = createdReservations.filter((reservation) =>
-    reservation.apartment === state.selectedApartment &&
+    calendarApartments.includes(reservation.apartment) &&
     reservation.checkIn < endIso &&
     reservation.checkOut >= startIso
   );
 
-  const weekdayMarkup = monthData.weekdays.map((weekday) => `<div class="weekday">${weekday}</div>`).join("");
-  const dayMarkup = monthData.cells
-    .map((cell) => {
-      if (!cell.currentMonth) {
-        return '<div class="day outside"><strong>&nbsp;</strong><span></span></div>';
-      }
-
-      const panelReservations = getPanelReservationsForDate(state.selectedApartment, cell.isoDate, monthReservations);
-      const notes = getCalendarNotes(state.selectedApartment, cell.isoDate, panelReservations);
-      const visibleNotes = notes.length > 0 ? notes.slice(0, 4) : [];
-      const noteMarkup = visibleNotes.length > 0
-        ? visibleNotes.map((note) => `<span>${note}</span>`).join("")
-        : "<span>Bos</span>";
-      const busyClass = notes.length > 0 ? "busy" : "";
-      const selectableClass = panelReservations.some((reservation) => canEditReservation(reservation)) ? "selectable" : "";
-      const lockedClass = panelReservations.length > 0 && !panelReservations.some((reservation) => canEditReservation(reservation))
-        ? "locked"
-        : "";
-      const selectedClass = state.selectedReservationId && panelReservations.some((reservation) => reservation.id === state.selectedReservationId)
-        ? "selected"
-        : "";
-
-      return `
-        <div class="day ${busyClass} ${selectableClass} ${lockedClass} ${selectedClass}" data-iso-date="${cell.isoDate}">
-          <strong>${cell.dayLabel}</strong>
-          ${noteMarkup}
-        </div>
-      `;
-    })
-    .join("");
+  const weekdayMarkup = WEEKDAYS.map((weekday) => `<div class="weekday">${weekday}</div>`).join("");
+  const dayMarkup = Array.from({ length: gridLength }, (_, index) => {
+    const date = addDays(gridStart, index);
+    if (date.getMonth() !== monthIndex) {
+      return `<div class="day outside"><strong>${date.getDate()}</strong></div>`;
+    }
+    const isoDate = toIso(date);
+    const dayReservations = monthReservations.filter((reservation) => reservationTouchesDate(reservation, isoDate));
+    const notes = dayReservations.map((reservation) => {
+      const label = escapeHtml(state.calendarApartment
+        ? reservation.guestName
+        : `${reservation.guestName} · ${reservation.apartment}`);
+      const details = `${label} · ${formatDisplayDate(reservation.checkIn)} – ${formatDisplayDate(reservation.checkOut)}`;
+      return canEditReservation(reservation)
+        ? `<button class="calendar-entry" type="button" data-reservation-id="${escapeHtml(reservation.id)}" title="${details}">${label}</button>`
+        : `<span class="calendar-entry" title="${details}">${label}</span>`;
+    });
+    if (showImportedNotes) {
+      calendarApartments.forEach((apartment) => {
+        for (const note of state.busyByApartment[apartment]?.[isoDate] || []) {
+          const label = escapeHtml(state.calendarApartment ? note : `${note} · ${apartment}`);
+          notes.push(`<span class="calendar-entry" title="${label}">${label}</span>`);
+        }
+      });
+    }
+    const selected = dayReservations.some((reservation) => reservation.id === state.selectedReservationId);
+    return `<div class="day ${notes.length ? "busy" : ""} ${selected ? "selected" : ""} ${isoDate === today ? "is-today" : ""}" data-iso-date="${isoDate}">
+      <strong>${date.getDate()}</strong>
+      ${isoDate === today ? '<span class="today-badge">Bugün</span>' : ""}
+      ${notes.join("")}
+    </div>`;
+  }).join("");
 
   elements.calendar.innerHTML = `${weekdayMarkup}${dayMarkup}`;
 }
 
 function refreshView() {
   renderCalendar();
+  renderDashboard();
   updateActionButtons();
   updateGuestNameSuggestions();
 }
@@ -923,6 +956,11 @@ function showConflict(message) {
   elements.conflictBanner.textContent = message;
 }
 
+function showReservationSuccess(message) {
+  elements.conflictBanner.className = "note success";
+  elements.conflictBanner.textContent = message;
+}
+
 function listConflictDates(apartment, checkIn, checkOut, ignoreReservationId = null) {
   const conflicts = [];
   let cursor = new Date(checkIn);
@@ -951,13 +989,14 @@ function listConflictDates(apartment, checkIn, checkOut, ignoreReservationId = n
 }
 
 function resetForm() {
+  const today = propertyDate();
   state.selectedReservationId = null;
-  elements.formTitle.textContent = "Yeni kayit olustur";
-  elements.submitReservationButton.textContent = "Randevu Ver";
-  elements.apartmentInput.value = state.selectedApartment;
-  elements.guestName.value = "Emin";
-  elements.checkIn.value = FIXED_TODAY;
-  elements.checkOut.value = DEFAULT_CHECKOUT;
+  elements.formTitle.textContent = "Rezervasyon oluştur";
+  elements.submitReservationButton.textContent = "Rezervasyon oluştur";
+  elements.apartmentInput.value = state.calendarApartment || state.apartments[0] || "";
+  elements.guestName.value = "";
+  elements.checkIn.value = today;
+  elements.checkOut.value = toIso(addDays(new Date(`${today}T12:00:00`), 3));
   elements.arrivalTime.value = DEFAULT_TIME;
   elements.checkoutTime.value = DEFAULT_CHECKOUT_TIME;
   hideConflict();
@@ -965,13 +1004,14 @@ function resetForm() {
 }
 
 function selectReservation(id) {
-  const reservation = createdReservations.find((item) => item.id === id);
+  const reservation = createdReservations.find((item) => String(item.id) === id);
   if (!reservation || !canEditReservation(reservation)) {
     return;
   }
 
-  state.selectedReservationId = id;
-  elements.formTitle.textContent = "Duzenlenecek randevu";
+  state.selectedReservationId = reservation.id;
+  setDashboardView("reservations");
+  elements.formTitle.textContent = "Rezervasyonu düzenle";
   elements.apartmentInput.value = reservation.apartment;
   elements.guestName.value = reservation.guestName;
   elements.checkIn.value = reservation.checkIn;
@@ -981,12 +1021,12 @@ function selectReservation(id) {
   hideConflict();
   updateActionButtons();
   renderCalendar();
+  elements.guestName.focus();
 }
 
 function syncSelections(apartment, monthLabel = state.selectedMonth) {
-  state.selectedApartment = apartment;
+  state.calendarApartment = apartment;
   state.selectedMonth = monthLabel;
-  elements.apartmentInput.value = apartment;
   elements.apartmentFilter.value = apartment;
   const selected = parseMonthLabel(monthLabel);
   elements.yearFilter.value = String(selected.year);
@@ -1030,8 +1070,9 @@ async function handleCreateOrUpdate() {
     });
 
     hydrateServerState(payload.data);
-    syncSelections(reservation.apartment, monthLabelFromIso(reservation.checkIn));
     resetForm();
+    syncSelections(state.calendarApartment && reservation.apartment, monthLabelFromIso(reservation.checkIn));
+    showReservationSuccess("Rezervasyon oluşturuldu.");
   } catch (error) {
     if (error.payload?.data) {
       hydrateServerState(error.payload.data);
@@ -1092,8 +1133,9 @@ async function handleUpdateReservation() {
     });
 
     hydrateServerState(payload.data);
-    syncSelections(updatedReservation.apartment, monthLabelFromIso(updatedReservation.checkIn));
     resetForm();
+    syncSelections(state.calendarApartment && updatedReservation.apartment, monthLabelFromIso(updatedReservation.checkIn));
+    showReservationSuccess("Rezervasyon güncellendi.");
   } catch (error) {
     if (error.payload?.data) {
       hydrateServerState(error.payload.data);
@@ -1134,6 +1176,7 @@ async function handleDeleteReservation() {
     hydrateServerState(payload.data);
     resetForm();
     refreshView();
+    showReservationSuccess("Rezervasyon silindi.");
   } catch (error) {
     if (error.payload?.data) {
       hydrateServerState(error.payload.data);
@@ -1187,6 +1230,7 @@ async function handleLogout() {
   persistSessionToken("");
   state.currentUser = null;
   state.selectedReservationId = null;
+  hydrateServerState({});
   elements.username.value = "";
   elements.password.value = "";
   elements.loginStatus.textContent = "Cikis yapildi. Farkli kullanici ile giris yapabilirsiniz.";
@@ -1200,6 +1244,7 @@ async function handleLogout() {
   hideDeleteUserPicker();
   resetForm();
   updateSessionUi();
+  refreshView();
   elements.username.focus();
 }
 
@@ -1442,6 +1487,24 @@ async function handleConfirmDeleteUser() {
 }
 
 function bindEvents() {
+  document.querySelectorAll("[data-dashboard-go]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const view = button.dataset.dashboardGo;
+      if (view === "reservations") resetForm();
+      setDashboardView(view);
+      refreshView();
+      if (view === "reservations") elements.guestName.focus();
+    });
+  });
+  elements.dashboardMenuButton.addEventListener("click", () => {
+    const collapsed = elements.appShell.classList.toggle("nav-collapsed");
+    elements.dashboardMenuButton.setAttribute("aria-expanded", String(!collapsed));
+  });
+  elements.apartmentGuestFilter.addEventListener("change", () => renderGuestList());
+  elements.appContent.addEventListener("click", (event) => {
+    const reservation = event.target.closest("[data-reservation-id]");
+    if (reservation) selectReservation(reservation.dataset.reservationId);
+  });
   elements.loginButton.addEventListener("click", handleLogin);
   elements.logoutButton.addEventListener("click", handleLogout);
   elements.changePasswordButton.addEventListener("click", handleChangePassword);
@@ -1494,24 +1557,20 @@ function bindEvents() {
 
   elements.apartmentFilter.addEventListener("change", (event) => {
     syncSelections(event.target.value, state.selectedMonth);
-    resetForm();
   });
 
-  elements.apartmentInput.addEventListener("change", (event) => {
-    syncSelections(event.target.value, state.selectedMonth);
+  elements.apartmentInput.addEventListener("change", () => {
     hideConflict();
   });
 
   elements.monthFilter.addEventListener("change", (event) => {
     const year = elements.yearFilter.value;
-    syncSelections(state.selectedApartment, `${event.target.value} ${year}`);
-    resetForm();
+    syncSelections(state.calendarApartment, `${event.target.value} ${year}`);
   });
 
   elements.yearFilter.addEventListener("change", (event) => {
     const { monthIndex } = parseMonthLabel(state.selectedMonth);
-    syncSelections(state.selectedApartment, `${MONTH_NAMES[monthIndex]} ${event.target.value}`);
-    resetForm();
+    syncSelections(state.calendarApartment, `${MONTH_NAMES[monthIndex]} ${event.target.value}`);
   });
 
   elements.previousMonthButton.addEventListener("click", () => moveCalendarMonth(-1));
@@ -1519,7 +1578,11 @@ function bindEvents() {
 
   document.getElementById("reservationForm").addEventListener("submit", (event) => {
     event.preventDefault();
-    handleCreateOrUpdate();
+    if (state.selectedReservationId) {
+      handleUpdateReservation();
+    } else {
+      handleCreateOrUpdate();
+    }
   });
 
   elements.editReservationButton.addEventListener("click", () => {
@@ -1533,36 +1596,11 @@ function bindEvents() {
   elements.cancelEditButton.addEventListener("click", () => {
     resetForm();
   });
-
-  elements.calendar.addEventListener("click", (event) => {
-    const day = event.target.closest(".day[data-iso-date]");
-    if (!day) {
-      return;
-    }
-
-    const reservations = getPanelReservationsForDate(state.selectedApartment, day.dataset.isoDate);
-    if (reservations.length > 0 && !reservations.some((reservation) => canEditReservation(reservation))) {
-      state.selectedReservationId = null;
-      updateActionButtons();
-      showConflict("Bu gundeki rezervasyon baska bir kullaniciya ait. Detaylari sadece olusturan kullanici veya admin gorebilir.");
-      renderCalendar();
-      return;
-    }
-
-    const reservation = getReservationForDateSelection(state.selectedApartment, day.dataset.isoDate);
-    if (!reservation) {
-      resetForm();
-      return;
-    }
-
-    selectReservation(reservation.id);
-  });
 }
 
 async function init() {
   try {
     const bootstrap = await apiRequest("/api/bootstrap", { auth: false });
-    state.imported = bootstrap.importedData;
     buildImportedState(bootstrap.importedData);
     populateSelectors();
     bindEvents();
@@ -1576,12 +1614,11 @@ async function init() {
     refreshView();
     resetForm();
     await restoreSession();
-    elements.importStatus.textContent = "Tum aylar yüklendi. Log, silme, duzenleme ve yaklasan rezervasyon bilgileri sadece Excel aktarmasinda tutuluyor.";
-    elements.importStatus.textContent = "Tum aylar yuklendi. Ayni tarihe dolu daire icin yeni randevu yazilmaz. Log kayitlari sadece admin exportunda tutulur.";
+    elements.importStatus.textContent = "";
   } catch (error) {
     elements.importStatus.textContent = "Word verileri yuklenemedi.";
     elements.calendarTitle.textContent = "Takvim yuklenemedi";
-    elements.calendar.innerHTML = `<div class="note danger">${error.message}</div>`;
+    elements.calendar.innerHTML = `<div class="note danger">${escapeHtml(error.message)}</div>`;
   }
 }
 

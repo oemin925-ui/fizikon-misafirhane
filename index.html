@@ -6,42 +6,209 @@
   <title>Fizikon Misafirhane Paneli</title>
   <meta name="theme-color" content="#0f766e">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20261212-dashboard">
 </head>
 <body>
+  <svg class="dashboard-icon-library" aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="dash-icon-building" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22h20M5 22V9l5-3v16m0 0V4l7-2v20m0-14 3 2v12M7.5 11v.1m0 3v.1m0 3v.1M13 7v.1m0 3v.1m0 3v.1m0 3v.1m0 3v.1M15 6v.1m0 3v.1m0 3v.1m0 3v.1m0 3v.1"/></symbol>
+    <symbol id="dash-icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="dash-icon-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7M5 9v12h5v-6h4v6h5V9"/></symbol>
+    <symbol id="dash-icon-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 10h18m-13 4h1m3 0h1m3 0h1m-9 3h1m3 0h1"/></symbol>
+    <symbol id="dash-icon-reserve" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 10h18m-9 3v5m-2.5-2.5h5"/></symbol>
+    <symbol id="dash-icon-bed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-7m0 4h18v3m-18-5h18m-13 0V9h10a3 3 0 0 1 3 3v1"/><circle cx="6" cy="10" r="1.5"/></symbol>
+    <symbol id="dash-icon-reports" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11h3v9m3 0V4h3v16m3 0v-7h3v7"/></symbol>
+    <symbol id="dash-icon-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-3 7-9V6l-7-3-7 3v7c0 6 7 9 7 9Z"/><circle cx="12" cy="10" r="2"/><path d="M9 16a3 3 0 0 1 6 0"/></symbol>
+    <symbol id="dash-icon-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 3-.6 2.4-2 .9L4 5.6 2.8 7.7l1.8 1.7-.1 2.2L3 13.3l1.2 2.1 2.4-.6 1.9 1 .6 2.6h2.5l.6-2.6 1.9-1 2.4.6 1.2-2.1-1.5-1.7-.1-2.2 1.8-1.7-1.2-2.1-2.4.7-2-.9L11.5 3Z" transform="translate(1.5 1.5)"/><circle cx="12" cy="12" r="2.6"/></symbol>
+    <symbol id="dash-icon-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5m4-4 4-4-4-4m-5 4h9"/></symbol>
+    <symbol id="dash-icon-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="dash-icon-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="dash-icon-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="dash-icon-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+  </svg>
   <div id="appShell" class="shell logged-out">
-    <aside class="sidebar">
-      <div>
-        <p class="eyebrow">Fizikon Tip Merkezi</p>
-        <h1>Misafirhane Paneli</h1>
+    <aside class="sidebar dashboard-sidebar">
+      <div class="dashboard-brand">
+        <svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-building"></use></svg>
+        <h1>Fizikon<br>Misafirhane</h1>
       </div>
       <div id="loginPanel" class="login-card">
-        <label>Kullanici Adi</label>
-        <input id="username" autocomplete="username" placeholder="admin">
-        <label>Sifre</label>
-        <input id="password" type="password" autocomplete="current-password" placeholder="admin">
-        <button id="loginButton">Panele Giris Yap</button>
-        <p id="loginStatus" class="status">Varsayilan admin girisi: admin / admin</p>
+        <label for="username">Kullanıcı Adı</label>
+        <input id="username" autocomplete="username" required>
+        <label for="password">Şifre</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button id="loginButton">Panele Giriş Yap</button>
+        <p id="loginStatus" class="status"></p>
       </div>
-      <div id="sessionPanel" class="login-card hidden">
-        <p class="eyebrow">Oturum</p>
-        <p id="sessionUserLabel" class="session-user"></p>
-        <p id="sessionRoleLabel" class="status"></p>
-        <div class="session-divider"></div>
-        <h3>Sifre Degistir</h3>
-        <label>Mevcut Sifre</label>
-        <input id="currentPasswordChange" type="password" autocomplete="current-password" placeholder="Mevcut sifre">
-        <label>Yeni Sifre</label>
-        <input id="nextPasswordChange" type="password" autocomplete="new-password" placeholder="Yeni sifre">
-        <label>Yeni Sifre Tekrar</label>
-        <input id="confirmPasswordChange" type="password" autocomplete="new-password" placeholder="Yeni sifre tekrar">
-        <button id="changePasswordButton" type="button">Sifreyi Degistir</button>
-        <p id="passwordChangeStatus" class="status hidden"></p>
-        <button id="logoutButton" type="button" class="secondary">Cikis Yap</button>
+      <nav id="dashboardNavigation" class="dashboard-nav" aria-label="Panel menüsü">
+        <button type="button" class="dashboard-nav-button" data-dashboard-go="home" aria-current="page"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-home"></use></svg><span>Ana Sayfa</span></button>
+        <button type="button" class="dashboard-nav-button" data-dashboard-go="reservations"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-reserve"></use></svg><span>Rezervasyonlar</span></button>
+        <button type="button" class="dashboard-nav-button" data-dashboard-go="calendar"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-calendar"></use></svg><span>Takvim</span></button>
+        <button type="button" class="dashboard-nav-button" data-dashboard-go="apartments"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-bed"></use></svg><span>Daireler</span></button>
+        <button type="button" class="dashboard-nav-button" data-dashboard-go="reports"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-reports"></use></svg><span>Raporlar</span></button>
+        <button type="button" class="dashboard-nav-button" data-dashboard-go="users" data-dashboard-admin hidden><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-users"></use></svg><span>Kullanıcı Yönetimi</span></button>
+        <button type="button" class="dashboard-nav-button" data-dashboard-go="settings"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-settings"></use></svg><span>Ayarlar</span></button>
+      </nav>
+      <div class="dashboard-sidebar-footer">
+        <div class="dashboard-sidebar-art" aria-hidden="true"><img src="./icons/dashboard-building.jpg" alt=""></div>
+        <button id="logoutButton" type="button" class="secondary dashboard-logout"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-logout"></use></svg> Çıkış Yap</button>
       </div>
-      <div id="adminPanel" class="login-card hidden">
-        <p class="eyebrow">Admin</p>
-        <h3>Kullanici Yonetimi</h3>
+    </aside>
+
+    <header class="dashboard-topbar">
+      <div class="dashboard-topbar-title">
+        <button id="dashboardMenuButton" type="button" aria-label="Menüyü aç veya kapat" aria-expanded="true" aria-controls="dashboardNavigation"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-menu"></use></svg></button>
+        <strong>Fizikon Misafirhane Paneli</strong>
+      </div>
+      <div class="dashboard-topbar-meta">
+        <div class="dashboard-date"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-calendar"></use></svg><span id="dashboardDate"></span></div>
+        <button type="button" class="dashboard-account" data-dashboard-go="settings" aria-label="Hesap ayarları"><span class="dashboard-avatar"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-users"></use></svg></span><span id="dashboardAccountName"></span></button>
+      </div>
+    </header>
+
+    <main id="appContent" class="content dashboard-main">
+      <section class="dashboard-stats dashboard-view" data-dashboard-view="home" aria-label="Rezervasyon özeti">
+
+        <article class="dashboard-stat stat-teal">
+          <div class="dashboard-stat-icon"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-bed"></use></svg></div>
+          <div><strong class="dashboard-stat-value" data-dashboard-count="total">0</strong><p>Toplam Daire</p></div>
+
+        </article>
+        <article class="dashboard-stat stat-green">
+          <div class="dashboard-stat-icon"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-bed"></use></svg></div>
+          <div><strong class="dashboard-stat-value" data-dashboard-count="occupied">0</strong><p>Dolu Daire</p></div>
+
+        </article>
+        <article class="dashboard-stat stat-orange">
+          <div class="dashboard-stat-icon"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-bed"></use></svg></div>
+          <div><strong class="dashboard-stat-value" data-dashboard-count="available">0</strong><p>Boş Daire</p></div>
+
+        </article>
+        <article class="dashboard-stat stat-purple">
+          <div class="dashboard-stat-icon"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-calendar"></use></svg></div>
+          <div><strong class="dashboard-stat-value" data-dashboard-count="upcoming">0</strong><p>Yaklaşan Giriş</p></div>
+          <button type="button" class="dashboard-stat-link" data-dashboard-go="apartments" aria-label="Daire listesini aç"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-arrow"></use></svg></button>
+        </article>
+      </section>
+      <section id="dashboardOverview" class="dashboard-overview dashboard-view" data-dashboard-view="home calendar" aria-label="Takvim ve doluluk">
+        <article id="dashboardCalendar" class="card dashboard-calendar">
+          <div class="section-head">
+            <div>
+              <h2><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-calendar"></use></svg> Rezervasyon Takvimi</h2>
+              <p id="calendarTitle" class="status" aria-live="polite">Takvim yükleniyor…</p>
+            </div>
+            <div class="filters">
+              <label>Daire
+                <select id="apartmentFilter"></select>
+              </label>
+              <label>Yıl
+                <select id="yearFilter"></select>
+              </label>
+              <label>Ay
+                <select id="monthFilter"></select>
+              </label>
+              <button id="previousMonthButton" type="button" class="secondary" aria-label="Önceki ay"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-left"></use></svg></button>
+              <button id="nextMonthButton" type="button" class="secondary" aria-label="Sonraki ay"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-right"></use></svg></button>
+            </div>
+          </div>
+          <div class="calendar-wrap">
+            <div id="calendar" class="calendar"></div>
+          </div>
+        </article>
+        <aside class="dashboard-rail" data-dashboard-home-only>
+          <section class="card dashboard-occupancy">
+            <h2>Daire Durumları</h2>
+            <div class="dashboard-occupancy-body">
+              <div id="dashboardOccupancyRing" class="dashboard-occupancy-ring">
+                <div><strong id="dashboardOccupancyPercent">%0</strong><span>Doluluk</span></div>
+              </div>
+              <ul class="dashboard-occupancy-legend">
+                <li><span>Dolu Daire</span><strong data-dashboard-count="occupied">0</strong></li>
+                <li><span>Boş Daire</span><strong data-dashboard-count="available">0</strong></li>
+                <li><span>Toplam</span><strong data-dashboard-count="total">0</strong></li>
+              </ul>
+            </div>
+          </section>
+          <section class="card dashboard-recent">
+            <div class="section-head"><h2>Son Rezervasyonlar</h2><button type="button" class="dashboard-text-button" data-dashboard-go="apartments">Tümünü Gör <svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-arrow"></use></svg></button></div>
+            <div id="dashboardRecentRows"></div>
+          </section>
+        </aside>
+      </section>
+      <section class="dashboard-shortcuts dashboard-view" data-dashboard-view="home" aria-label="Hızlı işlemler">
+
+        <button type="button" class="dashboard-shortcut stat-teal" data-dashboard-go="reservations"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-reserve"></use></svg><span>Yeni Rezervasyon</span></button>
+        <button type="button" class="dashboard-shortcut stat-orange" data-dashboard-go="apartments"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-bed"></use></svg><span>Daireler</span></button>
+        <button type="button" class="dashboard-shortcut stat-purple" data-dashboard-go="reports"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-reports"></use></svg><span>Raporlar</span></button>
+        <button type="button" class="dashboard-shortcut stat-blue" data-dashboard-go="settings"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-settings"></use></svg><span>Ayarlar</span></button>
+      </section>
+
+      <section class="dashboard-view" data-dashboard-view="reservations" hidden>
+        <article class="card dashboard-reservations">
+          <div class="section-head">
+            <div>
+              <h2 id="formTitle">Rezervasyon Oluştur</h2>
+              <p id="importStatus" class="status">Rezervasyon verileri yükleniyor…</p>
+            </div>
+
+          </div>
+          <div id="conflictBanner" class="note hidden"></div>
+          <form id="reservationForm" class="form-grid">
+            <label>Daire
+              <select id="apartment">
+                <option>2 Nolu Daire</option>
+                <option>5 Nolu Daire</option>
+                <option>8 Nolu Daire</option>
+              </select>
+            </label>
+            <label>Adı Soyadı
+              <input id="guestName" list="guestNameSuggestions" autocomplete="off" required>
+              <datalist id="guestNameSuggestions"></datalist>
+            </label>
+            <label>Giriş Tarihi
+              <input id="checkIn" type="date" required>
+            </label>
+            <label>Çıkış Tarihi
+              <input id="checkOut" type="date" required>
+            </label>
+            <label>Giriş Saati
+              <input id="arrivalTime" type="time" value="14:30">
+            </label>
+            <label>Çıkış Saati
+              <input id="checkoutTime" type="time" value="11:00">
+            </label>
+            <div class="form-actions">
+              <button id="submitReservationButton" type="submit">Rezervasyon Oluştur</button>
+              <button id="editReservationButton" type="button">Güncelle</button>
+              <button id="deleteReservationButton" type="button" class="danger-button">Sil</button>
+              <button id="cancelEditButton" type="button" class="secondary hidden">Seçimi Temizle</button>
+            </div>
+            <p id="selectionStatus" class="status">Duzenle ve sil icin takvimde panelden olusturulmus bir randevuya tiklayin.</p>
+          </form>
+        </article>
+      </section>
+
+      <section class="card dashboard-view" data-dashboard-view="apartments" hidden aria-labelledby="apartmentsTitle">
+        <div class="section-head">
+          <h2 id="apartmentsTitle">Daireler</h2>
+          <label class="dashboard-list-filter">Daire <select id="apartmentGuestFilter"></select></label>
+        </div>
+        <div class="guest-table-wrap">
+          <table class="guest-table">
+            <thead><tr><th scope="col">Adı Soyadı</th><th scope="col">Daire</th><th scope="col">Giriş Tarihi</th><th scope="col">Çıkış Tarihi</th><th scope="col">Durum</th></tr></thead>
+            <tbody id="apartmentGuestRows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card dashboard-view dashboard-reports" data-dashboard-view="reports" hidden>
+        <div class="section-head"><h2>Raporlar</h2></div>
+        <button id="exportButton" type="button" class="secondary export-button"><svg class="dashboard-icon" aria-hidden="true"><use href="#dash-icon-download"></use></svg> Rezervasyonları Excel’e Aktar</button>
+      </section>
+
+      <section class="dashboard-view" data-dashboard-view="users" hidden>
+        <div id="adminPanel" class="card dashboard-settings hidden">
+
+        <h2>Kullanıcı Yönetimi</h2>
         <div id="newUsernameGroup">
           <label>Yeni Kullanici Adi</label>
           <input id="newUsername" placeholder="ornek.kullanici">
@@ -78,94 +245,39 @@
             <button id="cancelDeleteUserButton" type="button" class="secondary">Iptal</button>
           </div>
         </div>
-        <p id="userAdminStatus" class="status hidden"></p>
-        <div class="admin-divider"></div>
-        <h3>Mail Bildirimi</h3>
-        <p class="status">Gonderen adres: bilgiislem@fizikon.com</p>
-        <label>1. Alici Mail</label>
+        <p id="userAdminStatus" class="status hidden"></p></div>
+      </section>
+      <section class="dashboard-view dashboard-settings-grid" data-dashboard-view="settings" hidden>
+        <div id="sessionPanel" class="card dashboard-settings hidden">
+        <h2>Hesap Ayarları</h2>
+        <p id="sessionUserLabel" class="session-user"></p>
+        <p id="sessionRoleLabel" class="status"></p>
+        <div class="session-divider"></div>
+        <h3>Şifre Değiştir</h3>
+        <label>Mevcut Şifre</label>
+        <input id="currentPasswordChange" type="password" autocomplete="current-password" placeholder="Mevcut sifre">
+        <label>Yeni Şifre</label>
+        <input id="nextPasswordChange" type="password" autocomplete="new-password" placeholder="Yeni sifre">
+        <label>Yeni Şifre Tekrar</label>
+        <input id="confirmPasswordChange" type="password" autocomplete="new-password" placeholder="Yeni sifre tekrar">
+        <button id="changePasswordButton" type="button">Şifreyi Değiştir</button>
+        <p id="passwordChangeStatus" class="status hidden"></p>
+      </div>
+        <div id="mailPanel" class="card dashboard-settings hidden">
+          <h2>E-posta Bildirimleri</h2>
+        <p class="status">Gönderen adresi: bilgiislem@fizikon.com</p>
+        <label>1. Alıcı E-postası</label>
         <input id="mailRecipientOne" type="email" placeholder="ornek@firma.com">
         <label>2. Alici Mail</label>
         <input id="mailRecipientTwo" type="email" placeholder="ornek2@firma.com">
-        <button id="saveMailButton" type="button">Mail Alicilarini Kaydet</button>
-        <button id="testMailButton" type="button" class="secondary">Deneme Mail Gonder</button>
+        <button id="saveMailButton" type="button">Alıcıları Kaydet</button>
+        <button id="testMailButton" type="button" class="secondary">Deneme E-postası Gönder</button>
         <p id="mailStatus" class="status hidden"></p>
       </div>
-    </aside>
-
-    <main id="appContent" class="content">
-      <section class="grid main-grid">
-        <article class="card wide">
-          <div class="section-head">
-            <div>
-              <p class="eyebrow">Rezervasyon Formu</p>
-              <h3 id="formTitle">Yeni kayit olustur</h3>
-              <p id="importStatus" class="status">Word verileri yukleniyor...</p>
-            </div>
-            <button id="exportButton" type="button" class="secondary export-button">Excel'e Aktar</button>
-          </div>
-          <div id="conflictBanner" class="note hidden"></div>
-          <form id="reservationForm" class="form-grid">
-            <label>Daire
-              <select id="apartment">
-                <option>2 Nolu Daire</option>
-                <option>5 Nolu Daire</option>
-                <option>8 Nolu Daire</option>
-              </select>
-            </label>
-            <label>Ad Soyad
-              <input id="guestName" list="guestNameSuggestions" value="Emin">
-              <datalist id="guestNameSuggestions"></datalist>
-            </label>
-            <label>Gelis Tarihi
-              <input id="checkIn" type="date" value="2026-04-22">
-            </label>
-            <label>Cikis Tarihi
-              <input id="checkOut" type="date" value="2026-04-25">
-            </label>
-            <label>Gelis Saati
-              <input id="arrivalTime" type="time" value="14:30">
-            </label>
-            <label>Cikis Saati
-              <input id="checkoutTime" type="time" value="11:00">
-            </label>
-            <div class="form-actions">
-              <button id="submitReservationButton" type="submit">Randevu Ver</button>
-              <button id="editReservationButton" type="button">Duzenle</button>
-              <button id="deleteReservationButton" type="button" class="danger-button">Sil</button>
-              <button id="cancelEditButton" type="button" class="secondary hidden">Secimi Temizle</button>
-            </div>
-            <p id="selectionStatus" class="status">Duzenle ve sil icin takvimde panelden olusturulmus bir randevuya tiklayin.</p>
-          </form>
-        </article>
-
-        <article class="card wide">
-          <div class="section-head">
-            <div>
-              <p class="eyebrow">Aylik Takvim</p>
-              <h3 id="calendarTitle">Takvim yukleniyor</h3>
-            </div>
-            <div class="filters">
-              <label>Daire
-                <select id="apartmentFilter"></select>
-              </label>
-              <label>Yıl
-                <select id="yearFilter"></select>
-              </label>
-              <label>Ay
-                <select id="monthFilter"></select>
-              </label>
-              <button id="previousMonthButton" type="button" class="secondary">Önceki ay</button>
-              <button id="nextMonthButton" type="button" class="secondary">Sonraki ay</button>
-            </div>
-          </div>
-          <div class="calendar-wrap">
-            <div id="calendar" class="calendar"></div>
-          </div>
-        </article>
       </section>
     </main>
   </div>
 
-  <script src="./app.js?v=20261212-calendar"></script>
+  <script src="./app.js?v=20261212-dashboard"></script>
 </body>
 </html>
